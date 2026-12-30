@@ -53,6 +53,10 @@ SENSORS = {
     "Alexa.AirQuality.ParticulateMatter": Gauge(
         "air_quality_pm25_micrograms_per_cubic_meter", "PM2.5", ["monitor"]
     ),
+    # Amazon names this one with a text instead of an asset ID.
+    "Particulate matter PM10": Gauge(
+        "air_quality_pm10_micrograms_per_cubic_meter", "PM10", ["monitor"]
+    ),
     "Alexa.AirQuality.VolatileOrganicCompounds": Gauge(
         "air_quality_voc_index", "Volatile organic compounds, no unit", ["monitor"]
     ),
@@ -131,9 +135,10 @@ def sensor_instances(appliance: dict) -> dict[str, Gauge]:
     for capability in appliance.get("capabilities") or []:
         resources = capability.get("resources") or {}
         for name in resources.get("friendlyNames") or []:
-            asset = (name.get("value") or {}).get("assetId")
-            if asset in SENSORS:
-                instances[str(capability.get("instance"))] = SENSORS[asset]
+            value = name.get("value") or {}
+            sensor = value.get("assetId") or value.get("text")
+            if sensor in SENSORS:
+                instances[str(capability.get("instance"))] = SENSORS[sensor]
     return instances
 
 
