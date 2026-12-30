@@ -1,45 +1,29 @@
-# Amazon Smart Air Quality Monitor - Logger
+# Amazon Smart Air Quality Monitor exporter
 
-Since the Amazon Smart Air Quality Monitor does not provide a way to export the data and only keeps the data for 7 days, a custom script is needed to log the data.
-
-The additional problem is that there isn't even an API to get the data from the device. The only way to get the data is to scrape the data from the web interface using the credentials of the Amazon account.
-
-This script is mostly adapted from [alexa-exporter](https://github.com/knyar/alexa-exporter/tree/main)
-
-It additionally sends a notification to a webhook when an error occurs, this helps to detect when the script stops working.
-
-All the captured data is stored in a database. In my case I use a MongoDB database.
+Prometheus exporter for the Amazon Smart Air Quality Monitor. The monitor has no public API and the Alexa app only keeps 7 days of data, so this reads the values from Amazon's internal API with [AlexaPy](https://gitlab.com/keatontaylor/alexapy). Amazon can change that API at any time.
 
 ## Usage
 
-1. Create a `config.json` file in the same directory as the script with the following content:
+```bash
+mkdir -p data && chmod 700 data
+docker run -d --name air-quality --restart unless-stopped -v "$PWD/data:/data" \
+  -p 127.0.0.1:9120:9120 -p 127.0.0.1:8099:8099 \
+  ghcr.io/manuellerchner/amazon-smart-air-quality-monitor-logger
+```
 
-    ```json
-    {
-        "device_id": "YOUR_DEVICE_ID",
-        "at_acbde": "YOUR_AT_ACBDE_COOKIE",
-        "ubid_acbde": "YOUR_UBID_ACBDE_COOKIE",
-        "notification_url": "YOUR_NOTIFICATION_URL",
-        "db_url": "YOUR_MONGODB_URL"
-    }
-    ```
+Sign in once, then open http://localhost:8099. The password goes to Amazon's own page and is not stored:
 
-    You can get the device_id and the cookies from [https://alexa.amazon.de/api/phoenix/group/](https://alexa.amazon.de/api/phoenix/group). The device id starts with `AAA_SonarCloudService_`, and the cookies can be copied via the F12-Menu.
+```bash
+docker exec -it air-quality python exporter.py login
+```
 
-2. Run pip to install the dependencies:
+On a remote server, forward the port: `ssh -t -L 8099:127.0.0.1:8099 <server> docker exec -it air-quality python exporter.py login`. The exporter notices the login by itself and serves the metrics on port 9120.
 
-    ```bash
-    pip3 install -r requirements.txt
-    ```
+The container runs as user 1000, which must own `data`. **`data` gives access to the Alexa account, so treat it like a password.** Expired cookies are renewed automatically. `air_quality_up` is 0 when Amazon returns no readings; if it stays 0, sign in again.
 
-3. Create a `cronjob` to run the script every 10 minutes. You can use [https://crontab.guru/](https://crontab.guru) to generate the cronjob.
+| Variable | Default | |
+|---|---|---|
+| `AMAZON_DOMAIN` | `amazon.de` | Amazon site of the account, used when signing in |
+| `POLL_SECONDS` | `300` | Time between requests to Amazon |
 
-    ```bash
-    crontab -e
-    ```
-
-    Enter the following line:
-
-    ```bash
-    */10 * * * * cd /path/to/script && /usr/bin/python3 main.py > /tmp/alexa-exporter.log 2>&1
-    ```
+Test: `python test_exporter.py`

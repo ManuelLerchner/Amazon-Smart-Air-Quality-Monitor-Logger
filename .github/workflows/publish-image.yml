@@ -1,0 +1,25 @@
+name: Publish image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt && python test_exporter.py
+
+  image:
+    needs: test
+    uses: ManuelLerchner/manuellerchner.de-deploy/.github/workflows/build-image.yml@main

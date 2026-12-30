@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Amazon changes its API without notice, and AlexaPy releases contain the fixes.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
